@@ -66,6 +66,10 @@ class GenerationBatchResult:
             self.logits_output.hidden_states = self.logits_output.hidden_states.to(
                 "cpu", non_blocking=True
             )
+        if self.logits_output.final_hidden_states is not None:
+            self.logits_output.final_hidden_states = (
+                self.logits_output.final_hidden_states.to("cpu", non_blocking=True)
+            )
         self.next_token_ids = self.next_token_ids.to("cpu", non_blocking=True)
 
         if self.accept_lens is not None:
@@ -155,6 +159,7 @@ def get_logprob_from_pp_outputs(
         # Do not send logits and hidden states because they are large
         next_token_logits=None,
         hidden_states=None,
+        final_hidden_states=None,
         next_token_logprobs=next_pp_outputs["next_token_logprobs"],
         next_token_top_logprobs_val=next_pp_outputs["next_token_top_logprobs_val"],
         next_token_top_logprobs_idx=next_pp_outputs["next_token_top_logprobs_idx"],

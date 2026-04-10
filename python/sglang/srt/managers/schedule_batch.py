@@ -707,6 +707,7 @@ class Req:
             ) = None
         self.hidden_states: List[List[float]] = []
         self.hidden_states_tensor = None  # Note: use tensor instead of list to transfer hidden_states when PD + MTP
+        self.final_hidden_states: List[List[float]] = []
         self.output_topk_p = None
         self.output_topk_index = None
 
@@ -2218,6 +2219,7 @@ class ScheduleBatch(ScheduleBatchDisaggregationDecodeMixin):
             token_type_ids=self.token_type_ids,
             spec_algorithm=self.spec_algorithm,
             spec_info=self.spec_info,
+            return_hidden_states=self.return_hidden_states,
             hicache_consumer_index=self.hicache_consumer_index,
             capture_hidden_mode=(
                 CaptureHiddenMode.FULL
@@ -2402,6 +2404,7 @@ class ModelWorkerBatch:
     spec_info: Optional[SpecInput] = None
 
     # If set, the output of the batch contains the hidden states of the run.
+    return_hidden_states: bool = False
     capture_hidden_mode: CaptureHiddenMode = None
     hicache_consumer_index: int = -1
 

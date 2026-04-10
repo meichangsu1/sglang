@@ -350,6 +350,8 @@ class ForwardBatch(ForwardBatchDeepSeekMHAMixin):
     # Speculative decoding
     spec_info: Optional[SpecInput] = None
     spec_algorithm: SpeculativeAlgorithm = None
+    mm_input_embeds: Optional[torch.Tensor] = None
+    return_hidden_states: bool = False
     capture_hidden_mode: CaptureHiddenMode = None
 
     # For padding
@@ -413,6 +415,7 @@ class ForwardBatch(ForwardBatchDeepSeekMHAMixin):
             attn_backend=model_runner.attn_backend,
             spec_algorithm=batch.spec_algorithm,
             spec_info=batch.spec_info,
+            return_hidden_states=batch.return_hidden_states,
             capture_hidden_mode=batch.capture_hidden_mode,
             input_embeds=batch.input_embeds,
             token_type_ids=batch.token_type_ids,

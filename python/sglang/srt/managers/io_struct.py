@@ -984,6 +984,7 @@ class BatchTokenIDOutput(
 
     # Hidden states
     output_hidden_states: List[List[float]]
+    output_final_hidden_states: List[List[float]]
 
     # The routed experts for each token, including both input and output tokens
     # routed_experts[i] is a tensor of shape (token, layer, top_k) for request i
@@ -1072,6 +1073,7 @@ class BatchStrOutput(
 
     # Hidden states
     output_hidden_states: List[List[float]]
+    output_final_hidden_states: List[List[float]]
 
     # The routed experts for each token, including both input and output tokens
     # routed_experts[i] is a tensor of shape (token, layer, top_k) for request i

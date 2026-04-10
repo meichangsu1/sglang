@@ -166,21 +166,32 @@ class SchedulerOutputProcessorMixin:
                             )
                         logprob_pt += num_input_logprobs
 
-                    if (
-                        req.return_hidden_states
-                        and logits_output.hidden_states is not None
+                    if req.return_hidden_states and (
+                        logits_output.hidden_states is not None
+                        or logits_output.final_hidden_states is not None
                     ):
-                        req.hidden_states.append(
-                            logits_output.hidden_states[
-                                hidden_state_offset : (
-                                    hidden_state_offset := hidden_state_offset
-                                    + len(req.origin_input_ids)
-                                )
-                            ]
-                            .cpu()
-                            .clone()
-                            .tolist()
-                        )
+                        hidden_state_end = hidden_state_offset + len(req.origin_input_ids)
+
+                        if logits_output.hidden_states is not None:
+                            req.hidden_states.append(
+                                logits_output.hidden_states[
+                                    hidden_state_offset:hidden_state_end
+                                ]
+                                .cpu()
+                                .clone()
+                                .tolist()
+                            )
+                        if logits_output.final_hidden_states is not None:
+                            req.final_hidden_states.append(
+                                logits_output.final_hidden_states[
+                                    hidden_state_offset:hidden_state_end
+                                ]
+                                .cpu()
+                                .clone()
+                                .tolist()
+                            )
+
+                        hidden_state_offset = hidden_state_end
 
                     if req.grammar is not None:
                         # FIXME: this try-except block is for handling unexpected xgrammar issue.
@@ -447,6 +458,13 @@ class SchedulerOutputProcessorMixin:
             if req.return_hidden_states and logits_output.hidden_states is not None:
                 req.hidden_states.append(
                     logits_output.hidden_states[i].cpu().clone().tolist()
+                )
+            if (
+                req.return_hidden_states
+                and logits_output.final_hidden_states is not None
+            ):
+                req.final_hidden_states.append(
+                    logits_output.final_hidden_states[i].cpu().clone().tolist()
                 )
 
             if req.grammar is not None:
@@ -853,6 +871,7 @@ class SchedulerOutputProcessorMixin:
         spec_accepted_tokens = []
         retraction_counts = []
         output_hidden_states = None
+        output_final_hidden_states = None
         load = self.get_load()
         routed_experts = None
         customized_info = {}
@@ -1050,6 +1069,9 @@ class SchedulerOutputProcessorMixin:
                     if output_hidden_states is None:
                         output_hidden_states = []
                     output_hidden_states.append(req.hidden_states)
+                    if output_final_hidden_states is None:
+                        output_final_hidden_states = []
+                    output_final_hidden_states.append(req.final_hidden_states)
                 if req.return_routed_experts:
                     if routed_experts is None:
                         routed_experts = []
@@ -1108,6 +1130,7 @@ class SchedulerOutputProcessorMixin:
                     output_token_ids_logprobs_idx=output_token_ids_logprobs_idx,
                     output_token_entropy_val=None,
                     output_hidden_states=output_hidden_states,
+                    output_final_hidden_states=output_final_hidden_states,
                     routed_experts=routed_experts,
                     customized_info=customized_info,
                     placeholder_tokens_idx=None,

@@ -71,6 +71,8 @@ class LogitsProcessorOutput:
     # Used by speculative decoding (EAGLE)
     # The last hidden layers
     hidden_states: Optional[torch.Tensor] = None
+    # The final hidden states of the target model after the final norm.
+    final_hidden_states: Optional[torch.Tensor] = None
 
     ## Part 2: This part will be assigned in python/sglang/srt/layers/sampler.py::Sampler
     # he log probs of output tokens, if SGLANG_RETURN_ORIGINAL_LOGPROB = True, will get the log probs before applying temperature. If False, will get the log probs before applying temperature.
@@ -109,6 +111,7 @@ class LogitsProcessorOutput:
 class LogitsMetadata:
     forward_mode: ForwardMode
     capture_hidden_mode: CaptureHiddenMode = CaptureHiddenMode.NULL
+    return_hidden_states: bool = False
     next_token_logits_buffer: Optional[torch.Tensor] = None
 
     extend_return_logprob: bool = False
@@ -176,6 +179,7 @@ class LogitsMetadata:
         return cls(
             forward_mode=forward_batch.forward_mode,
             capture_hidden_mode=forward_batch.capture_hidden_mode,
+            return_hidden_states=forward_batch.return_hidden_states,
             next_token_logits_buffer=forward_batch.next_token_logits_buffer,
             extend_return_logprob=extend_return_logprob,
             extend_return_top_logprob=extend_return_top_logprob,
@@ -572,6 +576,22 @@ class LogitsProcessor(nn.Module):
             # prefer to return it.
             hidden_states_to_store = hidden_states_to_store_before_norm
 
+        final_hidden_states_to_store: Optional[torch.Tensor] = None
+        if (
+            logits_metadata.return_hidden_states
+            and logits_metadata.capture_hidden_mode.need_capture()
+        ):
+            if logits_metadata.capture_hidden_mode.is_full():
+                final_hidden_states_to_store = hidden_states
+            elif logits_metadata.capture_hidden_mode.is_last():
+                final_hidden_states_to_store = (
+                    pruned_states[sample_indices]
+                    if sample_indices is not None
+                    else pruned_states
+                )
+            else:
+                assert False, "Should never reach"
+
         if not logits_metadata.extend_return_logprob:
             # Compute logits for both input and sampled tokens.
             logits = self._get_logits(pruned_states, lm_head, logits_metadata)
@@ -584,6 +604,7 @@ class LogitsProcessor(nn.Module):
                 full_logits=full_logits,
                 next_token_logits=sampled_logits,
                 hidden_states=hidden_states_to_store,
+                final_hidden_states=final_hidden_states_to_store,
             )
 
         # Start to process input logprobs
@@ -639,6 +660,7 @@ class LogitsProcessor(nn.Module):
             full_logits=full_logits,
             next_token_logits=sampled_logits,
             hidden_states=hidden_states_to_store,
+            final_hidden_states=final_hidden_states_to_store,
             input_token_logprobs=logprobs_result.input_token_logprobs,
             input_top_logprobs_val=logprobs_result.input_top_logprobs_val,
             input_top_logprobs_idx=logprobs_result.input_top_logprobs_idx,
